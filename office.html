@@ -154,6 +154,8 @@ body.locked > main{overflow:hidden}
     </div>
     <div class="err" id="wErr" hidden></div>
     <p class="info">Changing the name also updates their receipts that are not claimed yet. Claimed receipts keep the old name.</p>
+    <button class="btn danger sm" id="wDel" type="button" style="align-self:flex-start">🗑 Delete this worker</button>
+    <p class="info" id="wDelInfo">Only for someone added by mistake or for testing: works when all their receipts are deleted and all their claims are undone. Their Telegram topic in the office group is removed too. A worker who has left should be set to INACTIVE, so their claim history stays.</p>
   </main>
   <div class="bar gut"><button class="btn" id="wCancel">Cancel</button><button class="btn primary" id="wSave">Save</button></div>
 </div>
@@ -282,6 +284,7 @@ function openWorker(w, approving){
   $("wUser").value = w.manual ? (w.username||"") : "";
   $("wUserBox").hidden = !w.manual;               // real Telegram accounts already have theirs
   $("wStatusBox").hidden = isNew;
+  $("wDel").hidden = $("wDelInfo").hidden = isNew; $("wDel").disabled = false;
   $("wStatus").value = approving || w.status==="PENDING" ? "ACTIVE" : (w.status || "ACTIVE");
   // a person who pressed Start may be someone the office already added without Telegram
   const pre = D.workers.filter(x=>x.manual && x.status!=="INACTIVE");
@@ -298,6 +301,15 @@ $("wLinkBtn").onclick = async () => {
   $("wLinkBtn").disabled = true;
   try{ await api("office_link",{tgId: editing.id, manualId: mid}); haptic("success"); toast("Connected · they got a message"); closeWorker(); await load("workers"); }
   catch(e){ bad(errText(e)); $("wLinkBtn").disabled = false; }
+};
+$("wDel").onclick = async () => {
+  const w = editing; if (!w || w._new) return;
+  const bad = m => { $("wErr").textContent=m; $("wErr").hidden=false; };
+  const nm = w.name || w.tname || "this worker";
+  if (!(await confirmBox(`Delete ${nm} for good?\nThis cannot be undone. Their Telegram topic in the office group will be removed too.`))) return;
+  $("wDel").disabled = true; $("wErr").hidden = true;
+  try{ await api("office_worker_delete",{id: w.id}); haptic("success"); toast("Deleted "+nm); closeWorker(); await load("workers"); }
+  catch(e){ bad(errText(e)); $("wDel").disabled = false; }
 };
 function closeWorker(){ $("wSheet").hidden = true; editing = null; lockPage(false); }
 $("wBack").onclick = $("wCancel").onclick = closeWorker;
