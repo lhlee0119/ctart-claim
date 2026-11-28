@@ -77,6 +77,36 @@ h2.sec{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--
 .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .lnk{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
 .lnk.bad{color:var(--bad);border-color:var(--bad)}
+/* claims tab: period summary looks like a dashboard strip, not like a claim card */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-radius:14px;overflow:hidden}
+.stat{background:var(--accent-soft);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.stat.prev{background:var(--surface)}
+.stat .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.stat .v{font-family:var(--f-mono);font-size:20px;line-height:1.2;color:var(--accent);white-space:nowrap}
+.stat.prev .v{color:var(--ink)}
+.stat .s{font-size:13px;color:var(--muted)}
+.filters{display:flex;flex-direction:column;gap:8px}
+.filters .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.search{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 12px;width:100%}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.found{font-size:13px;color:var(--muted)}
+.cgroup{display:flex;flex-direction:column}
+.cgroup .gh{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--muted);padding:6px 2px;letter-spacing:.03em}
+.crows{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.crow{display:block;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:10px 12px;cursor:pointer}
+.crow:first-child{border-top:0}
+.crow .l1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.crow .no{font-family:var(--f-mono);font-weight:500;white-space:nowrap}
+.crow .amt{font-family:var(--f-mono);white-space:nowrap}
+.crow .l2{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.crow .l2 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow.x .no,.crow.x .amt{text-decoration:line-through}
+.crow.x{opacity:.6}
+.crow[aria-expanded="true"]{background:var(--accent-soft)}
+.cact{padding:4px 12px 12px;background:var(--accent-soft)}
+.cact .links{margin-top:4px}
+.more{align-self:center}
 .sel{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 12px;width:100%}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:40;max-width:90vw;text-align:center}
 .spin{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--accent);border-right-color:transparent;animation:sp .8s linear infinite;display:inline-block;flex:none}
@@ -155,7 +185,7 @@ body.locked > main{overflow:hidden}
     <div class="err" id="wErr" hidden></div>
     <p class="info">Changing the name also updates their receipts that are not claimed yet. Claimed receipts keep the old name.</p>
     <button class="btn danger sm" id="wDel" type="button" style="align-self:flex-start">🗑 Delete this worker</button>
-    <p class="info" id="wDelInfo">Only for someone added by mistake or for testing: works when all their receipts are deleted and all their claims are undone. Their Telegram topic in the office group is removed too. A worker who has left should be set to INACTIVE, so their claim history stays.</p>
+    <p class="info" id="wDelInfo">Only for someone added by mistake or for testing (works when they have no receipts or claims left). <b>A worker who left: set Status to INACTIVE instead.</b> They cannot send any more, their topic in the office group is closed, they move to the folded “Left / stopped” list, and their claims stay for the records.</p>
   </main>
   <div class="bar gut"><button class="btn" id="wCancel">Cancel</button><button class="btn primary" id="wSave">Save</button></div>
 </div>
@@ -255,14 +285,20 @@ document.querySelectorAll(".tab[data-tab]").forEach(b=>b.onclick=()=>show(b.data
 $("scanTab").onclick = () => { try{ sessionStorage.setItem("ctclaim.startDone","1"); }catch(e){} location.href = "index.html?office=1" + location.hash; };
 
 /* ---------- workers ---------- */
+let showStopped = false;
 function renderWorkers(){
   const V = $("vWorkers"); V.replaceChildren();
   V.append(el("button",{class:"btn addw",type:"button",onclick:()=>openWorker(null)},
     el("span",{text:"➕ Add worker"}), el("small",{text:"No Telegram, the boss, or set someone up before they join"})));
-  const groups = [["PENDING","Waiting for approval"],["ACTIVE","Active"],["INACTIVE","Stopped"]];
+  const groups = [["PENDING","Waiting for approval"],["ACTIVE","Active"],["INACTIVE","Left / stopped"]];
   for (const [st, label] of groups){
     const ws = D.workers.filter(w=>(w.status||"PENDING")===st);
     if (!ws.length && st!=="ACTIVE") continue;
+    if (st==="INACTIVE"){   // people who left: folded away, records kept
+      const t = el("button",{class:"btn sm",type:"button",style:"align-self:flex-start",text:(showStopped?"▾ ":"▸ ")+label+" ("+ws.length+")"});
+      t.onclick = () => { showStopped = !showStopped; renderWorkers(); };
+      V.append(t); if (!showStopped) continue;
+    } else
     V.append(el("h2",{class:"sec"}, el("span",{text:label}), el("span",{text:String(ws.length)})));
     const L = el("div",{class:"list"});
     if (!ws.length) L.append(el("div",{class:"empty",text:"Nobody yet."}));
@@ -494,38 +530,84 @@ $("rSave").onclick = async () => {
 const saving = new Set();   // receipt edits still going to the server
 
 /* ---------- claims ---------- */
+// filters survive a reload of the data (e.g. after Undo)
+const CF = { q:"", worker:"", month:"", cancelled:false, open:"", limit:60 };
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const claimMonth = c => c.per ? "20"+c.per.slice(0,2)+"-"+c.per.slice(3,5) : (c.created||"").slice(0,7);
+const monthName = k => k ? MON[parseInt(k.slice(5,7),10)-1]+" "+k.slice(0,4) : "";
 function renderClaims(){
   const V = $("vClaims"); V.replaceChildren();
-  // live count per half month (cancelled claims not counted), for the accountant
-  (D.periods||[]).forEach((p,i)=>V.append(el("div",{class:"card",style:"padding:10px 14px"+(i?";opacity:.75":"")},
-    el("div",{style:"display:flex;justify-content:space-between;gap:8px;align-items:baseline"},
-      el("b",{text:(i?"Last period · ":"This period · ")+p.label}), el("span",{class:"mono",text:"RM "+money(p.total)})),
-    el("div",{class:"info",text:p.n+" claim form"+(p.n===1?"":"s")+" (cancelled ones not counted)"}))));
+  // 1. this / last period: a summary strip, styled apart from the claim list
+  const ps = D.periods||[];
+  if (ps.length) V.append(el("div",{class:"stats"}, ...ps.slice(0,2).map((p,i)=>el("div",{class:"stat"+(i?" prev":"")},
+    el("span",{class:"k",text:(i?"Last period":"This period")}),
+    el("span",{class:"v",text:"RM "+money(p.total)}),
+    el("span",{class:"s",text:p.label+" · "+p.n+" claim"+(p.n===1?"":"s")})))));
   if (!D.claims.length) { V.append(el("div",{class:"empty",text:"No claim forms yet."})); return; }
-  D.claims.forEach(c=>{
-    const cancelled = c.status==="CANCELLED";
-    const card = el("div",{class:"card", style: cancelled?"opacity:.55":""},
-      el("div",{style:"display:flex;justify-content:space-between;gap:8px;align-items:baseline"},
-        el("b",{class:"mono",text:c.no}), el("span",{class:"mono",text:"RM "+money(c.total)})),
-      el("div",{class:"info",text:[c.worker, c.n+" receipts", c.created && fmtDate(c.created.slice(0,10)), cancelled && "CANCELLED"].filter(Boolean).join(" · ")}));
-    if (!cancelled){
-      const send = el("button",{class:"lnk",type:"button",text:"📩 Send files to my Telegram"});
-      send.onclick = async () => { send.disabled=true; send.textContent="Sending…";
-        try{ const j=await api("office_send",{no:c.no}); toast(j.sent+" file(s) sent to your chat with the bot"); }
-        catch(e){ toast(errText(e)); } finally{ send.disabled=false; send.textContent="📩 Send files to my Telegram"; } };
-      const undo = el("button",{class:"lnk bad",type:"button",text:"Undo"});
-      undo.onclick = async () => {
-        if (!(await confirmBox(`Undo ${c.no}?\n\n⚠️ Has this claim already been given to the accountant or paid? If yes, do NOT undo it: fix the mistake in next month's claim instead.\n\nUndo puts its ${c.n} receipts back in the "not claimed" list. The old files move to a "Cancelled" folder in Drive.\n\nIf it was printed, take the paper back or write VOID on it: the next claim can get the same number ${c.no.replace(/ \S+$/,"")}.`))) return;
-        undo.disabled=true; undo.textContent="Undoing…";
-        try{ await api("office_undo",{no:c.no}); haptic("success"); toast(c.no+" cancelled"); await load("claims"); }
-        catch(e){ toast(errText(e)); undo.disabled=false; undo.textContent="Undo"; } };
-      card.append(el("div",{class:"links"}, send,
-        c.pdf && el("button",{class:"lnk",type:"button",text:"PDF",onclick:()=>openLink(c.pdf)}),
-        c.xlsx && el("button",{class:"lnk",type:"button",text:"XLSX",onclick:()=>openLink(c.xlsx)}),
-        c.rpdf && el("button",{class:"lnk",type:"button",text:"Receipts",onclick:()=>openLink(c.rpdf)}), undo));
-    }
-    V.append(card);
-  });
+
+  // 2. search + filters
+  const workers = Array.from(new Set(D.claims.map(c=>c.worker).filter(Boolean))).sort();
+  const months = Array.from(new Set(D.claims.map(claimMonth).filter(Boolean))).sort().reverse();
+  const q = el("input",{class:"search",type:"search",placeholder:"🔍 Claim no., name or amount",autocomplete:"off",value:CF.q});
+  const ws = el("select",{class:"sel","aria-label":"Worker"}, el("option",{value:"",text:"All workers"}), ...workers.map(w=>el("option",{value:w,text:w})));
+  const ms = el("select",{class:"sel","aria-label":"Month"}, el("option",{value:"",text:"All months"}), ...months.map(m=>el("option",{value:m,text:monthName(m)})));
+  ws.value = workers.includes(CF.worker) ? CF.worker : ""; ms.value = months.includes(CF.month) ? CF.month : "";
+  const nCan = D.claims.filter(c=>c.status==="CANCELLED").length;
+  const cx = el("input",{type:"checkbox"}); cx.checked = CF.cancelled;
+  const list = el("div",{class:"list",style:"gap:14px"}), found = el("div",{class:"found"});
+  V.append(el("div",{class:"filters"}, q, el("div",{class:"two"}, ws, ms),
+    nCan ? el("label",{class:"chk"}, cx, el("span",{text:"Show cancelled ("+nCan+")"})) : null), found, list);
+  q.oninput = () => { CF.q = q.value; CF.limit = 60; draw(); };
+  ws.onchange = () => { CF.worker = ws.value; CF.limit = 60; draw(); };
+  ms.onchange = () => { CF.month = ms.value; CF.limit = 60; draw(); };
+  cx.onchange = () => { CF.cancelled = cx.checked; draw(); };
+
+  // 3. the list: grouped by half-month period, one short row per claim; tap a row for its buttons
+  function draw(){
+    const t = CF.q.trim().toUpperCase().replace(/^RM\s*/,""), digits = /^[\d.,]+$/.test(t) ? t.replace(/,/g,"") : "";
+    const hits = D.claims.filter(c => (CF.cancelled || c.status!=="CANCELLED") && (!CF.worker || c.worker===CF.worker) &&
+      (!CF.month || claimMonth(c)===CF.month) &&
+      (!t || String(c.no).toUpperCase().includes(t) || String(c.worker||"").toUpperCase().includes(t) || (digits && money(c.total).includes(digits))));
+    const filtered = CF.q || CF.worker || CF.month;
+    found.textContent = filtered ? hits.length+" claim"+(hits.length===1?"":"s")+" found · RM "+money(hits.filter(c=>c.status!=="CANCELLED").reduce((a,c)=>a+c.total,0)) : "";
+    list.replaceChildren();
+    if (!hits.length){ list.append(el("div",{class:"empty",text:"Nothing found. Try another name, month or number."})); return; }
+    const shown = hits.slice(0, CF.limit), groups = [];
+    shown.forEach(c=>{ const k = c.per || "old"; let g = groups.find(x=>x.k===k); if(!g){ g={k, label:c.perLabel || "Older (test format)", cs:[]}; groups.push(g); } g.cs.push(c); });
+    groups.forEach(g=>{
+      const live = hits.filter(c=>(c.per||"old")===g.k && c.status!=="CANCELLED");
+      const rowsBox = el("div",{class:"crows"});
+      g.cs.forEach(c=>rowsBox.append(...claimRow(c)));
+      list.append(el("div",{class:"cgroup"},
+        el("div",{class:"gh"}, el("span",{text:g.label.toUpperCase()}), el("span",{class:"mono",text:live.length+" · RM "+money(live.reduce((a,c)=>a+c.total,0))})), rowsBox));
+    });
+    if (hits.length > CF.limit) list.append(el("button",{class:"btn sm more",type:"button",text:"Show more ("+(hits.length-CF.limit)+" more)",onclick:()=>{ CF.limit += 60; draw(); }}));
+  }
+  function claimRow(c){
+    const cancelled = c.status==="CANCELLED", open = CF.open===c.no+"|"+c.created;
+    const row = el("button",{class:"crow"+(cancelled?" x":""),type:"button","aria-expanded":open?"true":"false"},
+      el("div",{class:"l1"}, el("span",{class:"no",text:c.no}), el("span",{class:"amt",text:"RM "+money(c.total)})),
+      el("div",{class:"l2"}, el("span",{text:[c.worker, c.n+" receipt"+(c.n===1?"":"s")].join(" · ")}),
+        el("span",{text: cancelled ? "CANCELLED" : (c.created ? fmtDate(c.created.slice(0,10)) : "")})));
+    row.onclick = () => { CF.open = open ? "" : c.no+"|"+c.created; draw(); };
+    if (!open) return [row];
+    if (cancelled) return [row, el("div",{class:"cact"}, el("div",{class:"info",text:"Cancelled. Its files are in the “Cancelled” folder in Drive."}))];
+    const send = el("button",{class:"lnk",type:"button",text:"📩 Send files to my Telegram"});
+    send.onclick = async () => { send.disabled=true; send.textContent="Sending…";
+      try{ const j=await api("office_send",{no:c.no}); toast(j.sent+" file(s) sent to your chat with the bot"); }
+      catch(e){ toast(errText(e)); } finally{ send.disabled=false; send.textContent="📩 Send files to my Telegram"; } };
+    const undo = el("button",{class:"lnk bad",type:"button",text:"Undo"});
+    undo.onclick = async () => {
+      if (!(await confirmBox(`Undo ${c.no}?\n\n⚠️ Has this claim already been given to the accountant or paid? If yes, do NOT undo it: fix the mistake in next month's claim instead.\n\nUndo puts its ${c.n} receipts back in the "not claimed" list. The old files move to a "Cancelled" folder in Drive.\n\nIf it was printed, take the paper back or write VOID on it: the next claim can get the same number ${c.no.replace(/ \S+$/,"")}.`))) return;
+      undo.disabled=true; undo.textContent="Undoing…";
+      try{ await api("office_undo",{no:c.no}); haptic("success"); toast(c.no+" cancelled"); CF.open=""; await load("claims"); }
+      catch(e){ toast(errText(e)); undo.disabled=false; undo.textContent="Undo"; } };
+    return [row, el("div",{class:"cact"}, el("div",{class:"links"}, send,
+      c.pdf && el("button",{class:"lnk",type:"button",text:"PDF",onclick:()=>openLink(c.pdf)}),
+      c.xlsx && el("button",{class:"lnk",type:"button",text:"XLSX",onclick:()=>openLink(c.xlsx)}),
+      c.rpdf && el("button",{class:"lnk",type:"button",text:"Receipts",onclick:()=>openLink(c.rpdf)}), undo))];
+  }
+  draw();
 }
 
 /* ---------- start ---------- */
