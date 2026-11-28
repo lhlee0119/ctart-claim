@@ -546,8 +546,12 @@ function renderClaims(){
   if (!D.claims.length) { V.append(el("div",{class:"empty",text:"No claim forms yet."})); return; }
 
   // 2. search + filters
-  const workers = Array.from(new Set(D.claims.map(c=>c.worker).filter(Boolean))).sort();
-  const months = Array.from(new Set(D.claims.map(claimMonth).filter(Boolean))).sort().reverse();
+  // dropdowns only list what can be shown: cancelled claims count only when "Show cancelled" is ticked
+  const pool = D.claims.filter(c => CF.cancelled || c.status!=="CANCELLED");
+  const workers = Array.from(new Set(pool.map(c=>c.worker).filter(Boolean))).sort();
+  const months = Array.from(new Set(pool.map(claimMonth).filter(Boolean))).sort().reverse();
+  if (CF.worker && !workers.includes(CF.worker)) CF.worker = "";
+  if (CF.month && !months.includes(CF.month)) CF.month = "";
   const q = el("input",{class:"search",type:"search",placeholder:"🔍 Claim no., name or amount",autocomplete:"off",value:CF.q});
   const ws = el("select",{class:"sel","aria-label":"Worker"}, el("option",{value:"",text:"All workers"}), ...workers.map(w=>el("option",{value:w,text:w})));
   const ms = el("select",{class:"sel","aria-label":"Month"}, el("option",{value:"",text:"All months"}), ...months.map(m=>el("option",{value:m,text:monthName(m)})));
@@ -560,7 +564,7 @@ function renderClaims(){
   q.oninput = () => { CF.q = q.value; CF.limit = 60; draw(); };
   ws.onchange = () => { CF.worker = ws.value; CF.limit = 60; draw(); };
   ms.onchange = () => { CF.month = ms.value; CF.limit = 60; draw(); };
-  cx.onchange = () => { CF.cancelled = cx.checked; draw(); };
+  cx.onchange = () => { CF.cancelled = cx.checked; renderClaims(); };
 
   // 3. the list: grouped by half-month period, one short row per claim; tap a row for its buttons
   function draw(){
