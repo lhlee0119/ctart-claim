@@ -561,9 +561,11 @@ function renderClaims(){
   const list = el("div",{class:"list",style:"gap:14px"}), found = el("div",{class:"found"});
   V.append(el("div",{class:"filters"}, q, el("div",{class:"two"}, ws, ms),
     nCan ? el("label",{class:"chk"}, cx, el("span",{text:"Show cancelled ("+nCan+")"})) : null), found, list);
-  q.oninput = () => { CF.q = q.value; CF.limit = 60; draw(); };
-  ws.onchange = () => { CF.worker = ws.value; CF.limit = 60; draw(); };
-  ms.onchange = () => { CF.month = ms.value; CF.limit = 60; draw(); };
+  // a new search starts at the top: summary, search box, then the results (no jumping while the list shrinks)
+  const top = () => { V.scrollTop = 0; };
+  q.oninput = () => { CF.q = q.value; CF.limit = 60; draw(); top(); };
+  ws.onchange = () => { CF.worker = ws.value; CF.limit = 60; draw(); top(); };
+  ms.onchange = () => { CF.month = ms.value; CF.limit = 60; draw(); top(); };
   cx.onchange = () => { CF.cancelled = cx.checked; renderClaims(); };
 
   // 3. the list: grouped by half-month period, one short row per claim; tap a row for its buttons
